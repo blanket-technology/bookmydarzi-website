@@ -245,7 +245,6 @@ export interface UpdateProfileRequest {
   last_name?: string;
   profile_image?: string;
   gender?: string;
-  email?: string;
   default_gstin?: string | null;
 }
 

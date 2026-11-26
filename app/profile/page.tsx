@@ -196,10 +196,11 @@ function OverviewTab() {
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ first_name: "", last_name: "", email: "", default_gstin: "" });
+  const [form, setForm] = useState({ first_name: "", last_name: "", default_gstin: "" });
   const [gstinError, setGstinError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [changingMobile, setChangingMobile] = useState(false);
+  const [changingEmail, setChangingEmail] = useState(false);
 
   const load = () => {
     setLoading(true);
@@ -210,7 +211,6 @@ function OverviewTab() {
         setForm({
           first_name: res.FirstName ?? "",
           last_name: res.LastName ?? "",
-          email: res.Email ?? "",
           default_gstin: res.DefaultGSTIN ?? "",
         });
       })
@@ -232,7 +232,6 @@ function OverviewTab() {
     const body: UpdateProfileRequest = {
       first_name: form.first_name.trim(),
       last_name: form.last_name.trim(),
-      email: form.email.trim() || undefined,
       default_gstin: trimmedGstin ? normalizeGstin(trimmedGstin) : null,
     };
     try {
@@ -350,12 +349,29 @@ function OverviewTab() {
             <label className="block">
               <span className="text-xs font-bold uppercase tracking-wide text-gray-400">Email</span>
               <input
-                type="email"
-                value={form.email}
-                onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-                className="mt-1.5 w-full rounded-xl border border-black/10 px-3.5 py-2.5 text-sm focus:border-[#171717] focus:outline-none"
+                disabled
+                value={profile.Email ?? ""}
+                className="mt-1.5 w-full cursor-not-allowed rounded-xl border border-black/10 bg-gray-50 px-3.5 py-2.5 text-sm text-gray-400"
               />
+              <button
+                type="button"
+                onClick={() => setChangingEmail(true)}
+                className="mt-1 text-xs font-semibold text-gray-500 underline underline-offset-2 hover:text-ink"
+              >
+                Change email
+              </button>
             </label>
+            {changingEmail && (
+              <ChangeEmailFlow
+                currentEmail={profile.Email ?? ""}
+                onDone={(newEmail) => {
+                  setChangingEmail(false);
+                  setProfile((p) => (p ? { ...p, Email: newEmail, IsEmailVerified: true } : p));
+                  useAuth.setState((s) => (s.user ? { user: { ...s.user, Email: newEmail } } : {}));
+                }}
+                onCancel={() => setChangingEmail(false)}
+              />
+            )}
             <label className="block">
               <span className="text-xs font-bold uppercase tracking-wide text-gray-400">Mobile</span>
               <input
@@ -414,7 +430,6 @@ function OverviewTab() {
                   setForm({
                     first_name: profile.FirstName ?? "",
                     last_name: profile.LastName ?? "",
-                    email: profile.Email ?? "",
                     default_gstin: profile.DefaultGSTIN ?? "",
                   });
                 }}
@@ -641,6 +656,166 @@ function ChangeMobileFlow({
             <button
               type="button"
               onClick={verifyNewOtp}
+              disabled={submitting}
+              className="flex items-center gap-1.5 rounded-xl bg-[#171717] px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
+            >
+              {submitting && <Loader2 size={13} className="animate-spin" />} Confirm change
+            </button>
+            <button
+              type="button"
+              onClick={onCancel}
+              className="rounded-xl border border-black/10 px-4 py-2 text-xs font-bold hover:bg-white"
+            >
+              Cancel
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+
+/**
+ * OTP-verified self-service email change - 2 backend round trips:
+ * 1. Current password + new email -> OTP sent to the NEW inbox (proves the
+ *    caller both knows the account's password AND controls the new address).
+ * 2. Verify that OTP -> backend commits User.Email.
+ * Mirrors app/api/v1/endpoints/account_change.py's /users/change-email/*
+ * pair. Replaces the old raw "Email" field on this page's edit form, which
+ * let anyone holding a session token silently repoint the account's email
+ * (the login identifier, and the destination for forgot-password OTPs)
+ * with no password or OTP at all - a real account-takeover vector, closed
+ * server-side by removing `email` from PATCH /users/profile entirely.
+ */
+function ChangeEmailFlow({
+  currentEmail,
+  onDone,
+  onCancel,
+}: {
+  currentEmail: string;
+  onDone: (newEmail: string) => void;
+  onCancel: () => void;
+}) {
+  const [step, setStep] = useState<"start" | "otp">("start");
+  const [newEmail, setNewEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [otp, setOtp] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const sendOtp = async () => {
+    if (!/^\S+@\S+\.\S+$/.test(newEmail.trim())) {
+      setError("Enter a valid email address.");
+      return;
+    }
+    if (!password) {
+      setError(
+        currentEmail
+          ? "Enter your current password to confirm this change."
+          : "Set a password for your account first, from the Danger Zone section.",
+      );
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    try {
+      await apiClient("/users/change-email/request", {
+        method: "POST",
+        body: { new_email: newEmail.trim(), password },
+      });
+      setStep("otp");
+    } catch (err) {
+      setError(err instanceof ClientApiError ? err.message : "Couldn't send a code to that address.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const verifyOtp = async () => {
+    if (!/^\d{6}$/.test(otp.trim())) {
+      setError("Enter the 6-digit code.");
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    try {
+      await apiClient("/users/change-email/verify", {
+        method: "POST",
+        body: { new_email: newEmail.trim(), otp: otp.trim() },
+      });
+      onDone(newEmail.trim());
+    } catch (err) {
+      setError(err instanceof ClientApiError ? err.message : "That code didn't match.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="mt-3 rounded-2xl border border-black/10 bg-gray-50 p-4">
+      {step === "start" && (
+        <>
+          <p className="text-sm text-gray-600">
+            We&apos;ll send a one-time code to your new email to confirm it&apos;s yours.
+          </p>
+          <label className="mt-3 block">
+            <span className="text-xs font-bold uppercase tracking-wide text-gray-400">New email</span>
+            <input
+              type="email"
+              value={newEmail}
+              onChange={(e) => setNewEmail(e.target.value)}
+              className="mt-1.5 w-full rounded-xl border border-black/10 px-3.5 py-2.5 text-sm focus:border-[#171717] focus:outline-none"
+              placeholder="you@example.com"
+            />
+          </label>
+          <label className="mt-3 block">
+            <span className="text-xs font-bold uppercase tracking-wide text-gray-400">Current password</span>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="mt-1.5 w-full rounded-xl border border-black/10 px-3.5 py-2.5 text-sm focus:border-[#171717] focus:outline-none"
+            />
+          </label>
+          {error && <p className="mt-2 text-sm font-semibold text-red-600">{error}</p>}
+          <div className="mt-3 flex gap-2">
+            <button
+              type="button"
+              onClick={sendOtp}
+              disabled={submitting}
+              className="flex items-center gap-1.5 rounded-xl bg-[#171717] px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
+            >
+              {submitting && <Loader2 size={13} className="animate-spin" />} Send code
+            </button>
+            <button
+              type="button"
+              onClick={onCancel}
+              className="rounded-xl border border-black/10 px-4 py-2 text-xs font-bold hover:bg-white"
+            >
+              Cancel
+            </button>
+          </div>
+        </>
+      )}
+
+      {step === "otp" && (
+        <>
+          <p className="text-sm text-gray-600">Enter the 6-digit code sent to {newEmail}.</p>
+          <input
+            inputMode="numeric"
+            maxLength={6}
+            value={otp}
+            onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+            className="mt-2 w-32 rounded-xl border border-black/10 px-3.5 py-2.5 text-center text-sm tracking-widest focus:border-[#171717] focus:outline-none"
+            placeholder="000000"
+          />
+          {error && <p className="mt-2 text-sm font-semibold text-red-600">{error}</p>}
+          <div className="mt-3 flex gap-2">
+            <button
+              type="button"
+              onClick={verifyOtp}
               disabled={submitting}
               className="flex items-center gap-1.5 rounded-xl bg-[#171717] px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
             >
