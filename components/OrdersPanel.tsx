@@ -2,8 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
-import { CalendarClock, ChevronLeft, ChevronRight, PackageSearch, Shirt } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { CalendarClock, ChevronLeft, ChevronRight, PackageSearch, Search, Shirt, SlidersHorizontal, X } from "lucide-react";
 import { apiClient, ClientApiError } from "@/lib/apiClient";
 import { getOrderStatusMeta, STATUS_TONE_CLASSES } from "@/lib/orderStatus";
 import { useNotificationsWS } from "@/lib/useNotificationsWS";
@@ -18,6 +18,35 @@ const TABS: { key: Tab; label: string }[] = [
 ];
 
 const PAGE_SIZE = 10;
+
+// Sub-statuses available under the "Active" tab, in the order they occur -
+// mirrors app/constants/customer_orders.py's CUSTOMER_ACTIVE_STATUSES
+// (minus "delivered", which reads as a completed-feeling state to a
+// customer even though it's technically still "active" server-side until
+// the post-delivery inspection window closes - not worth surfacing as a
+// filterable sub-status here). Labels come from the existing
+// getOrderStatusMeta customer-facing label map, so this stays in sync
+// with however that copy is worded elsewhere.
+const ACTIVE_SUB_STATUSES = [
+  "pending_payment",
+  "order_placed",
+  "order_accepted",
+  "searching_tailor",
+  "tailor_assigned",
+  "pickup_scheduled",
+  "pickup_pending",
+  "picked_up",
+  "cloth_received_by_tailor",
+  "stitching_started",
+  "in_progress",
+  "final_check",
+  "ready_for_dispatch",
+  "out_for_delivery",
+];
+
+// Debounce delay for the search box - avoids firing a request on every
+// keystroke while still feeling instant once the customer pauses typing.
+const SEARCH_DEBOUNCE_MS = 350;
 
 function formatDate(value: string | null | undefined): string {
   if (!value) return "-";
@@ -161,6 +190,15 @@ function Pagination({
   );
 }
 
+function buildQuery(params: Record<string, string | number | undefined>): string {
+  const q = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== "") q.set(key, String(value));
+  }
+  const s = q.toString();
+  return s ? `?${s}` : "";
+}
+
 export default function OrdersPanel() {
   const [tab, setTab] = useState<Tab>("active");
   const [page, setPage] = useState(1);
@@ -169,14 +207,57 @@ export default function OrdersPanel() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Filters. searchInput is what the box shows live; search is the
+  // debounced value actually sent to the server - split so typing feels
+  // instant while the network request doesn't fire on every keystroke.
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState<string>("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
+  useEffect(() => {
+    const handle = setTimeout(() => setSearch(searchInput.trim()), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(handle);
+  }, [searchInput]);
+
+  // Any filter change resets to page 1 - staying on e.g. page 3 of a
+  // filtered-down result set that might only have 1 page left behind an
+  // empty/confusing screen.
+  useEffect(() => {
+    setPage(1);
+  }, [tab, search, status, dateFrom, dateTo]);
+
+  const hasActiveFilters = !!(search || status || dateFrom || dateTo);
+
+  const clearFilters = () => {
+    setSearchInput("");
+    setSearch("");
+    setStatus("");
+    setDateFrom("");
+    setDateTo("");
+  };
+
+  const queryString = useMemo(
+    () =>
+      buildQuery({
+        page,
+        limit: PAGE_SIZE,
+        search: search || undefined,
+        status: tab === "active" ? status || undefined : undefined,
+        date_from: dateFrom || undefined,
+        date_to: dateTo || undefined,
+      }),
+    [page, search, status, tab, dateFrom, dateTo],
+  );
+
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setError(null);
 
-    apiClient<PaginatedOrderList<CustomerOrderListItem>>(
-      `/customer/orders/${tab}?page=${page}&limit=${PAGE_SIZE}`,
-    )
+    apiClient<PaginatedOrderList<CustomerOrderListItem>>(`/customer/orders/${tab}${queryString}`)
       .then((res) => {
         if (cancelled) return;
         setOrders(res.items ?? []);
@@ -194,24 +275,22 @@ export default function OrdersPanel() {
     return () => {
       cancelled = true;
     };
-  }, [tab, page]);
+  }, [tab, queryString]);
 
   // Live status updates: an order changing status server-side (admin panel
   // action) can also move it between tabs (e.g. active -> completed/
   // cancelled), so a targeted single-row patch isn't enough here - just
-  // silently re-fetch the current tab/page on any order_update event. No
-  // setLoading/setError here on purpose - a background refresh shouldn't
-  // flash the skeleton or clobber a good render with a transient hiccup.
-  // See app/orders/[id]/page.tsx's identical wiring for the single-order
-  // detail view.
+  // silently re-fetch the current tab/page/filters on any order_update
+  // event. No setLoading/setError here on purpose - a background refresh
+  // shouldn't flash the skeleton or clobber a good render with a
+  // transient hiccup. See app/orders/[id]/page.tsx's identical wiring for
+  // the single-order detail view.
   useNotificationsWS(
     true,
     useCallback(
       (n) => {
         if (n.type !== "order_update") return;
-        apiClient<PaginatedOrderList<CustomerOrderListItem>>(
-          `/customer/orders/${tab}?page=${page}&limit=${PAGE_SIZE}`,
-        )
+        apiClient<PaginatedOrderList<CustomerOrderListItem>>(`/customer/orders/${tab}${queryString}`)
           .then((res) => {
             setOrders(res.items ?? []);
             setTotal(res.total ?? 0);
@@ -220,9 +299,29 @@ export default function OrdersPanel() {
             // Silent - the next live event or a manual tab/page change retries.
           });
       },
-      [tab, page],
+      [tab, queryString],
     ),
   );
+
+  // Service/garment name search only searches the orders already loaded
+  // on this page, not the whole filtered result set across pages - see
+  // the repository layer's _apply_filters docstring for why: that name is
+  // a multi-step derived value, not a plain column, so a correct
+  // server-side match across every page would mean reimplementing that
+  // same resolution logic in SQL. Order code search (above, server-side)
+  // already covers the common case of a customer looking for one specific
+  // order; this is a lighter-weight refinement on top of whatever page
+  // they're already viewing.
+  const visibleOrders = useMemo(() => {
+    if (!orders || !search) return orders;
+    const needle = search.toLowerCase();
+    return orders.filter(
+      (o) =>
+        o.order_code?.toLowerCase().includes(needle) ||
+        o.service_name?.toLowerCase().includes(needle) ||
+        o.category_name?.toLowerCase().includes(needle),
+    );
+  }, [orders, search]);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
@@ -250,6 +349,85 @@ export default function OrdersPanel() {
         ))}
       </div>
 
+      <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="relative flex-1">
+          <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input
+            type="text"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Search by order code or service"
+            className="w-full rounded-xl border border-black/10 bg-white py-2.5 pl-10 pr-4 text-sm font-medium outline-none focus:border-gold-deep focus:ring-2 focus:ring-gold-deep/20"
+          />
+        </div>
+        <button
+          onClick={() => setFiltersOpen((v) => !v)}
+          className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-bold transition ${
+            filtersOpen || hasActiveFilters
+              ? "border-gold-deep bg-gold-deep/10 text-gold-deep"
+              : "border-black/10 bg-white text-ink hover:bg-cream-deep"
+          }`}
+        >
+          <SlidersHorizontal size={15} />
+          Filters
+          {hasActiveFilters && (
+            <span className="grid h-5 w-5 place-items-center rounded-full bg-gold-deep text-[11px] font-black text-white">
+              {[search, status, dateFrom || dateTo].filter(Boolean).length}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {filtersOpen && (
+        <div className="mt-3 grid gap-3 rounded-2xl border border-black/5 bg-cream/60 p-4 sm:grid-cols-3">
+          {tab === "active" && (
+            <div>
+              <label className="mb-1.5 block text-xs font-bold text-gray-500">Status</label>
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+                className="w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-sm font-medium outline-none focus:border-gold-deep"
+              >
+                <option value="">All active statuses</option>
+                {ACTIVE_SUB_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {getOrderStatusMeta(s).customerLabel}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          <div>
+            <label className="mb-1.5 block text-xs font-bold text-gray-500">From date</label>
+            <input
+              type="date"
+              value={dateFrom}
+              max={dateTo || undefined}
+              onChange={(e) => setDateFrom(e.target.value)}
+              className="w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-sm font-medium outline-none focus:border-gold-deep"
+            />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-bold text-gray-500">To date</label>
+            <input
+              type="date"
+              value={dateTo}
+              min={dateFrom || undefined}
+              onChange={(e) => setDateTo(e.target.value)}
+              className="w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-sm font-medium outline-none focus:border-gold-deep"
+            />
+          </div>
+          {hasActiveFilters && (
+            <button
+              onClick={clearFilters}
+              className="flex items-center gap-1.5 self-end text-sm font-bold text-gray-500 hover:text-red-600 sm:col-span-3 sm:w-fit"
+            >
+              <X size={14} /> Clear filters
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="mt-6 space-y-4">
         {loading && (
           <div className="space-y-4">
@@ -265,27 +443,40 @@ export default function OrdersPanel() {
           </div>
         )}
 
-        {!loading && !error && orders && orders.length === 0 && (
+        {!loading && !error && visibleOrders && visibleOrders.length === 0 && (
           <div className="flex flex-col items-center rounded-3xl border border-black/5 bg-white px-6 py-16 text-center">
             <PackageSearch size={32} className="text-gray-300" />
-            <p className="mt-4 text-base font-bold">No {tab} orders</p>
-            <p className="mt-1 text-sm text-gray-500">
-              {tab === "active"
-                ? "Once you book a service, it'll show up here."
-                : `You have no ${tab} orders yet.`}
+            <p className="mt-4 text-base font-bold">
+              {hasActiveFilters ? "No orders match these filters" : `No ${tab} orders`}
             </p>
-            {tab === "active" && (
-              <Link
-                href="/services"
+            <p className="mt-1 text-sm text-gray-500">
+              {hasActiveFilters
+                ? "Try a different search term or widen the date range."
+                : tab === "active"
+                  ? "Once you book a service, it'll show up here."
+                  : `You have no ${tab} orders yet.`}
+            </p>
+            {hasActiveFilters ? (
+              <button
+                onClick={clearFilters}
                 className="mt-6 rounded-xl bg-ink px-5 py-3 text-sm font-bold text-white hover:-translate-y-0.5"
               >
-                Browse services
-              </Link>
+                Clear filters
+              </button>
+            ) : (
+              tab === "active" && (
+                <Link
+                  href="/services"
+                  className="mt-6 rounded-xl bg-ink px-5 py-3 text-sm font-bold text-white hover:-translate-y-0.5"
+                >
+                  Browse services
+                </Link>
+              )
             )}
           </div>
         )}
 
-        {!loading && !error && orders && orders.map((o) => <OrderCard key={o.order_id} order={o} />)}
+        {!loading && !error && visibleOrders && visibleOrders.map((o) => <OrderCard key={o.order_id} order={o} />)}
       </div>
 
       {!loading && !error && orders && orders.length > 0 && (
