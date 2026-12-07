@@ -65,8 +65,19 @@ export default function HeroPinned({ featured }: { featured: FeaturedLine[] }) {
     <section ref={sectionRef} className="relative overflow-hidden bg-[#f8f6f1]">
       <div className="mx-auto grid min-h-[90vh] max-w-7xl items-center gap-10 px-5 py-14 md:grid-cols-2 md:px-8">
         <div ref={textRef}>
+          {/* SEO fix: this previously read "The perfect fit starts here" -
+              on-brand, but carrying zero search-relevant keywords despite
+              being the single highest-authority H1 on the entire site
+              (the homepage almost always outranks every other page in
+              link equity). The <title>/meta description already target
+              "doorstep tailoring"/"alterations in Delhi NCR" (see this
+              page's own metadata above) - the H1 is one of the strongest
+              on-page ranking signals and was carrying none of that
+              relevance. Keeps the same punchy two-line shape and brand
+              voice, now with the actual service + location terms a
+              visitor is searching for. */}
           <h1 className="max-w-xl text-5xl font-black leading-[1.03] tracking-[-.05em] md:text-7xl">
-            The perfect fit starts <span className="text-[#b4832e]">here.</span>
+            Doorstep tailoring <span className="text-[#b4832e]">&amp; alterations</span> in Delhi NCR.
           </h1>
           <p className="mt-6 max-w-lg text-base leading-7 text-gray-600 md:text-lg">
             Get professionally tailored clothes without the hassle. Pick a service, book in
