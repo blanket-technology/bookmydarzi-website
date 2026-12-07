@@ -49,6 +49,18 @@ export default function FeaturedHeroCard({ featured }: { featured: FeaturedLine[
           ProcessScrollytelling's fixed-height section, nothing else
           depends on this box's exact pixel height). */}
       <div className="relative flex aspect-square w-full items-end overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#d7d0c5] via-[#a79e91] to-[#625d56] p-5 shadow-2xl md:p-7">
+        {/* Bug fix: PageSpeed's LCP request-discovery audit flagged one of
+            these images as not "immediately discoverable" - all `featured`
+            images render simultaneously (stacked via position:absolute +
+            opacity, not actually unmounted) so the real LCP element (the
+            one at opacity-100, index 0 server-side before hydration) was
+            competing in the same markup with up to 2 other full-size,
+            same-dimensions images with no loading attribute set to
+            disambiguate them for the crawler. Only the current (i === 0
+            on first paint) image gets priority/eager loading now; every
+            other stacked image is explicitly loading="lazy" - still in
+            the DOM for the crossfade to work, but unambiguous about
+            which one actually matters for LCP. */}
         {featured.map((f, i) => (
           f.line.image_url && (
             <Image
@@ -61,6 +73,8 @@ export default function FeaturedHeroCard({ featured }: { featured: FeaturedLine[
                 i === index ? "opacity-100" : "opacity-0"
               }`}
               priority={i === 0}
+              loading={i === 0 ? undefined : "lazy"}
+              fetchPriority={i === 0 ? "high" : "low"}
             />
           )
         ))}

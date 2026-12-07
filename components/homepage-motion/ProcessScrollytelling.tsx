@@ -69,37 +69,59 @@ export default function ProcessScrollytelling() {
 
     const mm = gsap.matchMedia();
 
-    mm.add("(prefers-reduced-motion: no-preference)", () => {
-      const steps = stepRefs.current.filter(Boolean) as HTMLDivElement[];
-      const icons = iconRefs.current.filter(Boolean) as HTMLDivElement[];
-      if (steps.length === 0) return;
+    // Bug fix: this used to pin unconditionally (including on mobile) for
+    // steps.length * 50% of extra scroll distance - 250% of the viewport
+    // height for 5 steps, over 2x a full screen of scroll that visually
+    // did almost nothing but fade text opacity. That reads exactly as
+    // "the page is stuck": the user keeps scrolling, the page doesn't
+    // visually advance, nothing rewards the extra effort. HeroPinned.tsx
+    // next to this file already diagnosed the same failure mode on
+    // mobile specifically ("scroll-hijacking a pinned section reads as
+    // 'the page is stuck' against touch-momentum scroll") and fixed it
+    // there - this applies the same fix here: pin only on desktop, and
+    // cut the pin distance down to a single viewport height's worth of
+    // scroll (100%) instead of scaling up with the step count, so each
+    // step change corresponds to a scroll amount that actually still
+    // feels responsive.
+    mm.add(
+      {
+        isDesktop: "(min-width: 768px) and (prefers-reduced-motion: no-preference)",
+        isMobile: "(max-width: 767px) and (prefers-reduced-motion: no-preference)",
+      },
+      (context) => {
+        const { isMobile } = context.conditions as { isMobile: boolean };
+        const steps = stepRefs.current.filter(Boolean) as HTMLDivElement[];
+        const icons = iconRefs.current.filter(Boolean) as HTMLDivElement[];
+        if (steps.length === 0) return;
 
-      gsap.set(steps.slice(1), { opacity: 0.35 });
-      gsap.set(icons.slice(1), { opacity: 0 });
+        gsap.set(steps.slice(1), { opacity: 0.35 });
+        gsap.set(icons.slice(1), { opacity: 0 });
 
-      const trigger = gsap.timeline({
-        scrollTrigger: {
-          trigger: section,
-          start: "top top",
-          end: `+=${steps.length * 50}%`,
-          pin: true,
-          scrub: 1,
-        },
-      });
+        const trigger = gsap.timeline({
+          scrollTrigger: {
+            trigger: section,
+            start: "top top",
+            end: isMobile ? "+=50%" : "+=100%",
+            pin: !isMobile,
+            scrub: 1,
+          },
+        });
 
-      steps.forEach((step, i) => {
-        if (i > 0) {
-          trigger.to(step, { opacity: 1, duration: 0.15 }, i * 0.2);
-          trigger.to(steps[i - 1], { opacity: 0.35, duration: 0.15 }, i * 0.2);
-          if (icons[i] && icons[i - 1]) {
-            trigger.to(icons[i], { opacity: 1, duration: 0.15 }, i * 0.2);
-            trigger.to(icons[i - 1], { opacity: 0, duration: 0.15 }, i * 0.2);
+        const step = 1 / steps.length;
+        steps.forEach((s, i) => {
+          if (i > 0) {
+            trigger.to(s, { opacity: 1, duration: step * 0.6 }, i * step);
+            trigger.to(steps[i - 1], { opacity: 0.35, duration: step * 0.6 }, i * step);
+            if (icons[i] && icons[i - 1]) {
+              trigger.to(icons[i], { opacity: 1, duration: step * 0.6 }, i * step);
+              trigger.to(icons[i - 1], { opacity: 0, duration: step * 0.6 }, i * step);
+            }
           }
-        }
-      });
+        });
 
-      return () => trigger.scrollTrigger?.kill();
-    });
+        return () => trigger.scrollTrigger?.kill();
+      },
+    );
 
     return () => mm.revert();
   }, []);

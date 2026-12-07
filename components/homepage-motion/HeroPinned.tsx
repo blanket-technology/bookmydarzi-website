@@ -98,7 +98,13 @@ export default function HeroPinned({ featured }: { featured: FeaturedLine[] }) {
               Track Order
             </Link>
           </div>
-          <div className="mt-8 flex flex-wrap gap-5 text-xs font-semibold text-gray-500">
+          {/* Bug fix: text-gray-500 (#6b7280) on this section's
+              background (#f8f6f1, a light cream, not pure white) falls
+              under WCAG AA's 4.5:1 contrast minimum for normal-size text -
+              Lighthouse flagged all three of these labels. gray-600 keeps
+              the same visual weight/hierarchy (still clearly secondary to
+              the main heading) while clearing AA contrast. */}
+          <div className="mt-8 flex flex-wrap gap-5 text-xs font-semibold text-gray-600">
             <span>
               <CheckCircle2 className="mr-1 inline text-[#b4832e]" size={15} />
               Verified tailors

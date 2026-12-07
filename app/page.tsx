@@ -146,11 +146,26 @@ export default async function Home() {
                       parallax effect was never load-bearing on these cards. */}
                   {line.image_url ? (
                     <div className="relative aspect-square w-full overflow-hidden rounded-2xl">
+                      {/* Bug fix: PageSpeed flagged these as fetched far
+                          larger than displayed (640x640 requested vs.
+                          ~366x366 rendered, ~35 KiB wasted per image,
+                          228 KiB total on this page). "33vw" was wrong on
+                          two counts: the grid is only 3 columns at
+                          lg: (1024px+), not md: (768px+) - it's 2 columns
+                          in between - and "33vw" ignores this section's
+                          own max-w-7xl (1280px) cap, so on any screen
+                          wider than that it kept requesting an
+                          ever-larger image the layout was never going to
+                          render past ~392px (1280px container, minus
+                          px-8 padding and gap-5 gutters, divided 3 ways).
+                          Capping the sizes hint at that real max column
+                          width fixes the request size at every
+                          breakpoint. */}
                       <Image
                         src={line.image_url}
                         alt={line.name}
                         fill
-                        sizes="(min-width: 768px) 33vw, 100vw"
+                        sizes="(min-width: 1024px) 392px, (min-width: 640px) 50vw, 100vw"
                         className="object-cover transition-transform duration-300 group-hover:scale-105"
                       />
                     </div>

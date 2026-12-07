@@ -260,9 +260,16 @@ export default function Header() {
     <header className="sticky top-0 z-50 border-b border-black/5 bg-white/95 backdrop-blur">
       <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between px-5 lg:px-8">
         <Link href="/" onClick={() => setOpen(false)} className="flex items-center gap-2">
+          {/* Bug fix: alt="BookMyDarzi" right next to the visible
+              "BookMyDarzi" wordmark text (just below) made a screen
+              reader announce the name twice back to back. The logo mark
+              here is purely decorative alongside that real text, which
+              already conveys the site identity on its own - empty alt is
+              the correct WCAG pattern for "image next to text that says
+              the same thing", not a missing description. */}
           <Image
             src="/logo.png"
-            alt="BookMyDarzi"
+            alt=""
             width={44}
             height={44}
             priority
@@ -409,7 +416,21 @@ export default function Header() {
             </Link>
           )}
 
-          <button onClick={() => setOpen(!open)} className="rounded-full p-2.5 hover:bg-gray-100 md:hidden">{open ? <X size={20} /> : <Menu size={20} />}</button>
+          {/* Bug fix: icon-only button with no accessible name at all -
+              flagged by both Lighthouse's Accessibility and Agentic
+              Browsing audits ("Buttons must have discernible text"). A
+              screen reader previously announced this as just "button",
+              giving no indication it opens the mobile nav menu.
+              aria-label stays in sync with which icon is currently shown,
+              same as the aria-expanded state below. */}
+          <button
+            onClick={() => setOpen(!open)}
+            aria-label={open ? "Close menu" : "Open menu"}
+            aria-expanded={open}
+            className="rounded-full p-2.5 hover:bg-gray-100 md:hidden"
+          >
+            {open ? <X size={20} /> : <Menu size={20} />}
+          </button>
         </div>
       </div>
       {open && (
