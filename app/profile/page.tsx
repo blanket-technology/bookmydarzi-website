@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   BadgeCheck,
@@ -35,6 +35,7 @@ import OrdersPanel from "@/components/OrdersPanel";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { PushPermissionPrompt } from "@/components/PushPermissionPrompt";
 import { isValidGstin, normalizeGstin } from "@/lib/gstin";
+import { getPasswordStrength } from "@/lib/passwordStrength";
 import type {
   Address,
   AddressListResponse,
@@ -201,6 +202,7 @@ function OverviewTab() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [changingMobile, setChangingMobile] = useState(false);
   const [changingEmail, setChangingEmail] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
 
   const load = () => {
     setLoading(true);
@@ -387,6 +389,23 @@ function OverviewTab() {
                 Change number
               </button>
             </label>
+            <div className="block">
+              <span className="text-xs font-bold uppercase tracking-wide text-gray-400">Password</span>
+              <input
+                disabled
+                type="password"
+                value="••••••••"
+                className="mt-1.5 w-full cursor-not-allowed rounded-xl border border-black/10 bg-gray-50 px-3.5 py-2.5 text-sm text-gray-400"
+              />
+              <button
+                type="button"
+                onClick={() => setChangingPassword(true)}
+                className="mt-1 text-xs font-semibold text-gray-500 underline underline-offset-2 hover:text-ink"
+              >
+                Change password
+              </button>
+            </div>
+            {changingPassword && <ChangePasswordFlow onDone={() => setChangingPassword(false)} onCancel={() => setChangingPassword(false)} />}
             <label className="block">
               <span className="text-xs font-bold uppercase tracking-wide text-gray-400">Default GSTIN</span>
               <input
@@ -831,6 +850,138 @@ function ChangeEmailFlow({
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+
+function ChangePasswordFlow({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
+  const [oldPassword, setOldPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState(false);
+  const passwordStrength = useMemo(() => getPasswordStrength(newPassword), [newPassword]);
+
+  const submit = async () => {
+    setError(null);
+    if (!oldPassword) {
+      setError("Enter your current password.");
+      return;
+    }
+    // Mirrors the backend's own rule (password_service.py's
+    // _validate_password) for a responsive error instead of waiting on
+    // the 422 round trip - the backend still re-checks this itself.
+    if (newPassword.length < 6 || !/[A-Z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
+      setError("New password must be at least 6 characters and include one uppercase letter and one number.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setError("New passwords do not match.");
+      return;
+    }
+    if (newPassword === oldPassword) {
+      setError("New password must be different from your current password.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await apiClient("/users/change-password", {
+        method: "PATCH",
+        body: { old_password: oldPassword, new_password: newPassword },
+      });
+      setSuccess(true);
+    } catch (err) {
+      setError(err instanceof ClientApiError ? err.message : "Couldn't change your password.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (success) {
+    return (
+      <div className="mt-3 rounded-2xl border border-black/10 bg-gray-50 p-4">
+        <p className="text-sm font-semibold text-green-700">Password changed successfully.</p>
+        <button
+          type="button"
+          onClick={onDone}
+          className="mt-3 rounded-xl bg-[#171717] px-4 py-2 text-xs font-bold text-white"
+        >
+          Done
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-3 rounded-2xl border border-black/10 bg-gray-50 p-4">
+      <label className="block">
+        <span className="text-xs font-bold uppercase tracking-wide text-gray-400">Current password</span>
+        <input
+          type="password"
+          autoComplete="current-password"
+          value={oldPassword}
+          onChange={(e) => setOldPassword(e.target.value)}
+          className="mt-1.5 w-full rounded-xl border border-black/10 px-3.5 py-2.5 text-sm focus:border-[#171717] focus:outline-none"
+        />
+      </label>
+      <label className="mt-3 block">
+        <span className="text-xs font-bold uppercase tracking-wide text-gray-400">New password</span>
+        <input
+          type="password"
+          autoComplete="new-password"
+          value={newPassword}
+          onChange={(e) => setNewPassword(e.target.value)}
+          className="mt-1.5 w-full rounded-xl border border-black/10 px-3.5 py-2.5 text-sm focus:border-[#171717] focus:outline-none"
+        />
+        {newPassword.length > 0 && (
+          <div className="mt-2">
+            <div className="flex gap-1">
+              {[0, 1, 2].map((i) => (
+                <div
+                  key={i}
+                  className={`h-1 flex-1 rounded-full transition-colors ${
+                    i < passwordStrength.score ? passwordStrength.barColor : "bg-gray-200"
+                  }`}
+                />
+              ))}
+            </div>
+            <p className={`mt-1 text-[11px] font-semibold ${passwordStrength.textColor}`}>
+              {passwordStrength.label}
+            </p>
+          </div>
+        )}
+      </label>
+      <label className="mt-3 block">
+        <span className="text-xs font-bold uppercase tracking-wide text-gray-400">Confirm new password</span>
+        <input
+          type="password"
+          autoComplete="new-password"
+          value={confirmPassword}
+          onChange={(e) => setConfirmPassword(e.target.value)}
+          className="mt-1.5 w-full rounded-xl border border-black/10 px-3.5 py-2.5 text-sm focus:border-[#171717] focus:outline-none"
+        />
+      </label>
+      {error && <p className="mt-2 text-sm font-semibold text-red-600">{error}</p>}
+      <div className="mt-3 flex gap-2">
+        <button
+          type="button"
+          onClick={submit}
+          disabled={submitting}
+          className="flex items-center gap-1.5 rounded-xl bg-[#171717] px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
+        >
+          {submitting && <Loader2 size={13} className="animate-spin" />} Change password
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="rounded-xl border border-black/10 px-4 py-2 text-xs font-bold hover:bg-white"
+        >
+          Cancel
+        </button>
+      </div>
     </div>
   );
 }
