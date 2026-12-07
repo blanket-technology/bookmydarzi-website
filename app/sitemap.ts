@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { getCatalogTree } from "@/lib/services/catalog";
 import { groupAlterationTiers } from "@/lib/services/alterationGroups";
 import { SITE_URL } from "@/lib/seo";
+import { BLOG_POSTS } from "@/lib/blogPosts";
 
 // Static, low-value-churn pages. Auth-gated/transactional pages (login,
 // signup, checkout, cart, orders, profile, notifications) are deliberately
@@ -10,6 +11,7 @@ import { SITE_URL } from "@/lib/seo";
 const STATIC_ROUTES: { path: string; changeFrequency: MetadataRoute.Sitemap[number]["changeFrequency"]; priority: number }[] = [
   { path: "/", changeFrequency: "weekly", priority: 1 },
   { path: "/services", changeFrequency: "daily", priority: 0.9 },
+  { path: "/blog", changeFrequency: "weekly", priority: 0.7 },
   { path: "/about", changeFrequency: "monthly", priority: 0.5 },
   { path: "/faq", changeFrequency: "monthly", priority: 0.5 },
   { path: "/contact", changeFrequency: "monthly", priority: 0.5 },
@@ -68,6 +70,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
   } catch {
     // Static routes above still get returned.
+  }
+
+  for (const post of BLOG_POSTS) {
+    entries.push({
+      url: `${SITE_URL}/blog/${post.slug}`,
+      lastModified: post.datePublished,
+      changeFrequency: "monthly",
+      priority: 0.6,
+    });
   }
 
   return entries;

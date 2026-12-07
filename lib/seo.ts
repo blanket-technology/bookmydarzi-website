@@ -134,6 +134,48 @@ export function serviceJsonLd(opts: {
 }
 
 /**
+ * Article/BlogPosting structured data - qualifies a blog post for rich
+ * results (author, publish date) and reinforces E-E-A-T signals (a named
+ * publisher with a real LocalBusiness identity, not an anonymous page).
+ */
+export function articleJsonLd(opts: {
+  title: string;
+  description: string;
+  path: string;
+  datePublished: string;
+  dateModified?: string;
+  imageUrl?: string;
+}) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    headline: opts.title,
+    description: opts.description,
+    image: opts.imageUrl || DEFAULT_OG_IMAGE,
+    url: absoluteUrl(opts.path),
+    datePublished: opts.datePublished,
+    dateModified: opts.dateModified || opts.datePublished,
+    author: {
+      "@type": "Organization",
+      name: SITE_NAME,
+      url: SITE_URL,
+    },
+    publisher: {
+      "@type": "Organization",
+      name: SITE_NAME,
+      logo: {
+        "@type": "ImageObject",
+        url: DEFAULT_OG_IMAGE,
+      },
+    },
+    mainEntityOfPage: {
+      "@type": "WebPage",
+      "@id": absoluteUrl(opts.path),
+    },
+  };
+}
+
+/**
  * FAQPage structured data - qualifies the FAQ page for a rich "People also
  * ask"-style result. Pass the same Q&A list already rendered on the page.
  */

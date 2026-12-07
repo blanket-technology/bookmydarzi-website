@@ -22,6 +22,7 @@ export default function Footer() {
           <p className="font-bold">Explore</p>
           <div className="mt-4 space-y-3 text-sm text-white/55">
             <Link className="block hover:text-white" href="/services">Services</Link>
+            <Link className="block hover:text-white" href="/blog">Blog</Link>
             <Link className="block hover:text-white" href="/orders">My Orders</Link>
             <Link className="block hover:text-white" href="/profile">Profile</Link>
           </div>
