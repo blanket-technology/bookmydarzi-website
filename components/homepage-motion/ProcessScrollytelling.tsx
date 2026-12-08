@@ -94,7 +94,15 @@ export default function ProcessScrollytelling() {
         const icons = iconRefs.current.filter(Boolean) as HTMLDivElement[];
         if (steps.length === 0) return;
 
-        gsap.set(steps.slice(1), { opacity: 0.35 });
+        // Bug fix: 0.35 made the step's own text (text-[#d2aa5c] "Step N"
+        // label, text-white/50 description) fail WCAG AA contrast against
+        // the #171717 background while in this "inactive" state - as low
+        // as ~1.7:1, well under the 4.5:1 minimum for normal-size text
+        // (confirmed via the standard relative-luminance formula). 0.7 is
+        // the floor that keeps every color in this section passing AA
+        // even while faded, while still reading as clearly dimmed/
+        // secondary relative to the fully-opaque active step.
+        gsap.set(steps.slice(1), { opacity: 0.7 });
         gsap.set(icons.slice(1), { opacity: 0 });
 
         const trigger = gsap.timeline({
@@ -111,7 +119,7 @@ export default function ProcessScrollytelling() {
         steps.forEach((s, i) => {
           if (i > 0) {
             trigger.to(s, { opacity: 1, duration: step * 0.6 }, i * step);
-            trigger.to(steps[i - 1], { opacity: 0.35, duration: step * 0.6 }, i * step);
+            trigger.to(steps[i - 1], { opacity: 0.7, duration: step * 0.6 }, i * step);
             if (icons[i] && icons[i - 1]) {
               trigger.to(icons[i], { opacity: 1, duration: step * 0.6 }, i * step);
               trigger.to(icons[i - 1], { opacity: 0, duration: step * 0.6 }, i * step);
@@ -172,7 +180,11 @@ export default function ProcessScrollytelling() {
                   </span>
                 </div>
                 <h3 className="mt-3 text-lg font-bold">{step.title}</h3>
-                <p className="mt-2 text-sm leading-6 text-white/50">{step.desc}</p>
+                {/* white/75 (not /50) - at this section's dimmed
+                    "inactive step" opacity (0.7, see above), /50 would
+                    still fail AA contrast against the #171717
+                    background. */}
+                <p className="mt-2 text-sm leading-6 text-white/75">{step.desc}</p>
               </div>
             ))}
           </div>
