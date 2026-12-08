@@ -61,7 +61,16 @@ export default async function ServiceLineDetailPage({
   const { categoryId, lineId } = await params;
   const { category, line } = await findLine(categoryId, lineId);
 
-  if (!category || !line) {
+  // Bug fix: an inactive service line (e.g. a seasonal/paused category
+  // like "Senior citizen Men/Women") still rendered a fully indexable
+  // page with no gating at all - only sitemap.ts excluded it from the
+  // sitemap, which stops NEW discovery via sitemap but doesn't de-index
+  // an already-known URL or stop someone (or Google) from reaching the
+  // page directly. Confirmed in production: Google Merchant Center had
+  // auto-discovered and was listing these as real, in-stock products.
+  // 404 here matches what customers/crawlers should see for a service
+  // that isn't actually being offered right now.
+  if (!category || !line || !line.is_active) {
     notFound();
   }
 

@@ -35,6 +35,16 @@ export interface CatalogServiceLine {
   display_order: number;
   image_url: string | null;
   starting_price: number | null;
+  /** Was missing from this type despite the backend's ServiceLineTree
+   * schema (app/schemas/service_catalog.py) already sending it on every
+   * response - confirmed via catalog_tree_service.py's
+   * is_active=bool(line.IsActive). An inactive line's own detail page
+   * rendered fully indexable with no gating at all because nothing on
+   * the frontend ever read this field to know it should 404/hide the
+   * line - confirmed in production via Google Merchant Center
+   * auto-discovering and listing an inactive line ("Senior citizen
+   * Men/Women") as a real, in-stock product. */
+  is_active: boolean;
   /** Display-only sub-grouping within this line's category (e.g. "Men",
    * "Women", "Kids") - lets a flat category like Custom Alterations render
    * as visually grouped sections. Null means ungrouped. */

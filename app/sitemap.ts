@@ -34,6 +34,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const { categories } = await getCatalogTree();
     for (const category of categories) {
       for (const line of category.service_lines) {
+        // Bug fix: this loop never checked line.is_active at all (only
+        // the per-tier loop further down did) - an inactive line's own
+        // detail URL, and any Custom Alterations group URLs under it,
+        // were still being submitted to Google via this sitemap.
+        // Confirmed in production: Google Merchant Center auto-discovered
+        // and listed an inactive line ("Senior citizen Men/Women") as a
+        // real, in-stock product. The page itself now also 404s for an
+        // inactive line (see [lineId]/page.tsx) - skip it here too so it
+        // was never submitted in the first place.
+        if (!line.is_active) continue;
         entries.push({
           url: `${SITE_URL}/services/${category.id}/${line.id}`,
           changeFrequency: "weekly",

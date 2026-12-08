@@ -67,6 +67,12 @@ export default function ServicesGrid({ categories }: { categories: CatalogCatego
     () =>
       categories.flatMap((category) =>
         [...category.service_lines]
+          // Bug fix: an inactive line (e.g. a paused/seasonal category)
+          // still appeared here and linked to its detail page - that page
+          // now correctly 404s for an inactive line (see
+          // [lineId]/page.tsx), so leaving it listed here just turned it
+          // into a dead/broken link on the site's own services page.
+          .filter((line) => line.is_active)
           .sort((a, b) => a.display_order - b.display_order)
           .map((line) => ({ line, categoryId: category.id, categoryName: category.name })),
       ),

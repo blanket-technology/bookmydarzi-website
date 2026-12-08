@@ -79,7 +79,11 @@ function getCustomAlterationsLines(
     categories.find((c) => c.name === "Custom Alterations" && c.service_lines.length > 0) ??
     categories.find((c) => c.service_lines.length > 0);
   if (!category) return [];
-  const sorted = [...category.service_lines].sort((a, b) => a.display_order - b.display_order);
+  // Same fix as ServicesGrid.tsx: an inactive line's detail page now
+  // correctly 404s, so it must not be featured/linked on the homepage.
+  const sorted = [...category.service_lines]
+    .filter((l) => l.is_active)
+    .sort((a, b) => a.display_order - b.display_order);
   // The hero uses featured[0] as a large photo card - a line with no
   // image_url leaves that card empty even though other lines in the same
   // category have real photos. Put an image-bearing line first so the hero
