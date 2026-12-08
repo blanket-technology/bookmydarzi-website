@@ -20,7 +20,7 @@ const FAQS: { q: string; a: string }[] = [
   },
   {
     q: "How long does stitching take?",
-    a: "Turnaround time depends on the service and how busy your assigned tailor is - you'll see an expected delivery date on your order once it's confirmed, and you can track its status at every stage from your Orders page.",
+    a: "Simple alterations (hemming, taking in or letting out, zip and button repair) are typically completed within 24-48 hours. Custom stitching from fresh fabric takes longer - you'll see an expected delivery date on your order once it's confirmed, and you can track its status at every stage from your Orders page.",
   },
   {
     q: "How is pricing calculated?",
@@ -45,6 +45,10 @@ const FAQS: { q: string; a: string }[] = [
   {
     q: "How do I pay for an order?",
     a: "You can pay securely online at checkout. Accepted payment options are shown at the time of booking.",
+  },
+  {
+    q: "Can I reach you on WhatsApp?",
+    a: "Yes - message us on WhatsApp at +91 94128 77087 for any question about an order, and we'll get back to you there.",
   },
 ];
 

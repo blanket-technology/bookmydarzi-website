@@ -21,6 +21,12 @@ export const SERVICE_CITY = "Noida";
 export const SERVICE_REGION = "Uttar Pradesh";
 export const SERVICE_COUNTRY = "IN";
 
+// Real WhatsApp support line - also used for the LocalBusiness telephone
+// field below and the Contact page's WhatsApp card.
+export const WHATSAPP_NUMBER = "+919412877087";
+export const WHATSAPP_DISPLAY = "+91 94128 77087";
+export const WHATSAPP_HREF = `https://wa.me/${WHATSAPP_NUMBER.replace(/\D/g, "")}`;
+
 // No dedicated 1200x630 OG banner exists yet (only the square logo) - using
 // the logo avoids referencing a file that doesn't exist, which would
 // silently break every social-share preview. Swap this for a real wide OG
@@ -64,6 +70,7 @@ export function localBusinessJsonLd() {
     url: SITE_URL,
     image: DEFAULT_OG_IMAGE,
     priceRange: "₹₹",
+    telephone: WHATSAPP_NUMBER,
     areaServed: {
       "@type": "City",
       name: SERVICE_CITY,

@@ -1,7 +1,8 @@
 "use client";
 
-import { ArrowUpRight, Building2, Clock3, MapPin, MessageCircle } from "lucide-react";
+import { ArrowUpRight, Building2, Clock3, MapPin, MessageCircle, Phone } from "lucide-react";
 import { useChatOpenRequest } from "@/lib/chat/openChat";
+import { WHATSAPP_DISPLAY, WHATSAPP_HREF } from "@/lib/seo";
 
 // Real, currently-served area only (verified earlier this project: BMD
 // operates Delhi-NCR, specifically Noida) - never claim a wider footprint
@@ -53,7 +54,7 @@ export default function ContactPage() {
       </section>
 
       <section className="mx-auto max-w-6xl px-5 py-16 lg:px-8 lg:py-20">
-        <div className="grid gap-px overflow-hidden rounded-3xl border border-black/5 bg-black/5 md:grid-cols-2">
+        <div className="grid gap-px overflow-hidden rounded-3xl border border-black/5 bg-black/5 md:grid-cols-3">
           {/* ── Chat ─────────────────────────────────────────────────────── */}
           <button
             onClick={() => requestChatOpen()}
@@ -75,6 +76,29 @@ export default function ContactPage() {
               <Clock3 size={13} /> Replies within 1 business day
             </span>
           </button>
+
+          {/* ── WhatsApp ─────────────────────────────────────────────────── */}
+          <a
+            href={`${WHATSAPP_HREF}?text=${encodeURIComponent("Hi BookMyDarzi, I have a question about")}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group flex flex-col items-start bg-white p-8 text-left transition hover:bg-cream md:p-12"
+          >
+            <span className="grid h-12 w-12 place-items-center rounded-2xl bg-ink text-gold">
+              <Phone size={22} />
+            </span>
+            <h2 className="mt-6 text-2xl font-black tracking-tight">WhatsApp us</h2>
+            <p className="mt-2 max-w-sm text-sm leading-6 text-gray-500">
+              Prefer WhatsApp? Message us directly and we&apos;ll get back to you there.
+            </p>
+            <span className="mt-6 inline-flex items-center gap-1.5 text-sm font-bold text-ink">
+              {WHATSAPP_DISPLAY}
+              <ArrowUpRight size={15} className="transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+            </span>
+            <span className="mt-6 flex items-center gap-1.5 border-t border-black/5 pt-5 text-xs font-semibold text-gray-400">
+              <Clock3 size={13} /> Replies within 1 business day
+            </span>
+          </a>
 
           {/* ── Office ───────────────────────────────────────────────────── */}
           <a

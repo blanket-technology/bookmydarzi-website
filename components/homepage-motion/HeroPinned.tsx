@@ -111,7 +111,7 @@ export default function HeroPinned({ featured }: { featured: FeaturedLine[] }) {
             </span>
             <span>
               <Clock3 className="mr-1 inline text-[#b4832e]" size={15} />
-              On-time service
+              Alterations in 24-48 hours
             </span>
             <span>
               <ShieldCheck className="mr-1 inline text-[#b4832e]" size={15} />
