@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -45,6 +45,37 @@ export default function ForgotPasswordPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Bug fix: a "Code expires in" countdown and a "Resend OTP" countdown
+  // showing different, seemingly-inconsistent remaining times is a real
+  // reported issue elsewhere in this product's OTP screens - the root
+  // cause in that class of bug is always two timers computed from
+  // different starting points (e.g. one from "component mounted", one
+  // from "OTP actually sent"), even though the backend's own
+  // expires_in_seconds/cooldown_seconds (otp_verification_service.py's
+  // build_otp_response) are both correctly derived from the same OTP
+  // record. Both timers here are driven from that single API response,
+  // both counting down via the same 1-second interval, so they can never
+  // drift apart or show inconsistent numbers relative to each other.
+  const [expiresInSeconds, setExpiresInSeconds] = useState(0);
+  const [resendCooldownSeconds, setResendCooldownSeconds] = useState(0);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const startTimers = (expiresIn: number, cooldown: number) => {
+    setExpiresInSeconds(expiresIn);
+    setResendCooldownSeconds(cooldown);
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = setInterval(() => {
+      setExpiresInSeconds((prev) => Math.max(prev - 1, 0));
+      setResendCooldownSeconds((prev) => Math.max(prev - 1, 0));
+    }, 1000);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, []);
+
   const emailForm = useForm<EmailFormValues>({
     resolver: zodResolver(emailSchema),
     defaultValues: { email: "" },
@@ -73,6 +104,7 @@ export default function ForgotPasswordPage() {
       }
       setEmail(values.email);
       setStep("otp");
+      startTimers(data.expires_in_seconds ?? 300, data.cooldown_seconds ?? 60);
     } catch {
       setError("Network error. Please try again.");
     } finally {
@@ -110,7 +142,7 @@ export default function ForgotPasswordPage() {
   };
 
   const handleResend = async () => {
-    if (submitting) return;
+    if (submitting || resendCooldownSeconds > 0) return;
     setError(null);
     setOtp("");
     setSubmitting(true);
@@ -121,7 +153,11 @@ export default function ForgotPasswordPage() {
         body: JSON.stringify({ email }),
       });
       const data = await res.json();
-      if (!res.ok) setError(data.message ?? "Could not resend code.");
+      if (!res.ok) {
+        setError(data.message ?? "Could not resend code.");
+      } else {
+        startTimers(data.expires_in_seconds ?? 300, data.cooldown_seconds ?? 60);
+      }
     } catch {
       setError("Network error. Please try again.");
     } finally {
@@ -247,9 +283,15 @@ export default function ForgotPasswordPage() {
                   <ArrowLeft size={12} /> Change
                 </button>
               </div>
-              <p className="mb-4 mt-1 text-sm text-muted">
+              <p className="mt-1 text-sm text-muted">
                 Sent to <span className="font-bold text-ink">{email}</span>
               </p>
+              {expiresInSeconds > 0 && (
+                <p className="mb-4 mt-1 text-xs text-muted">
+                  Code expires in {Math.floor(expiresInSeconds / 60)}:
+                  {String(expiresInSeconds % 60).padStart(2, "0")}
+                </p>
+              )}
 
               {error && (
                 <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
@@ -270,14 +312,18 @@ export default function ForgotPasswordPage() {
 
               <p className="mt-4 text-center text-sm text-muted">
                 Didn&apos;t get the code?{" "}
-                <button
-                  type="button"
-                  onClick={handleResend}
-                  disabled={submitting}
-                  className="font-bold text-ink underline underline-offset-2 hover:text-gold-deep disabled:opacity-50"
-                >
-                  Resend
-                </button>
+                {resendCooldownSeconds > 0 ? (
+                  <span className="font-semibold text-gray-400">Resend in {resendCooldownSeconds}s</span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleResend}
+                    disabled={submitting}
+                    className="font-bold text-ink underline underline-offset-2 hover:text-gold-deep disabled:opacity-50"
+                  >
+                    Resend
+                  </button>
+                )}
               </p>
             </div>
           )}

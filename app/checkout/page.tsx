@@ -642,7 +642,10 @@ export default function CheckoutPage() {
 
           <aside className="h-fit rounded-3xl bg-cream p-6">
             <h2 className="text-lg font-black">Order summary</h2>
-            <div className="mt-6 space-y-4 text-sm">
+            {/* Same fix as the logged-in summary below - capped height +
+                internal scroll so a long guest cart doesn't push the
+                "Log in to place order" button off-screen. */}
+            <div className="mt-6 max-h-64 space-y-3 overflow-y-auto pr-1 text-sm">
               {guestItems.map((item) => (
                 <div key={item.service_id} className="flex justify-between">
                   <span>
@@ -999,7 +1002,18 @@ export default function CheckoutPage() {
 
         <aside className="h-fit rounded-3xl bg-cream p-6">
           <h2 className="text-lg font-black">Order summary</h2>
-          <div className="mt-6 space-y-4 text-sm">
+          {/* Bug fix: the items list previously rendered inline inside the
+              same space-y-4 block as the billing breakdown below it, with
+              no height cap - a cart with many items/services pushed this
+              whole <aside> far taller than the left-side checkout form,
+              shoving the Place Order button and Cancellation & Refund
+              Policy (further down this same aside) well below the fold.
+              Capping just the items list to a fixed scrollable height
+              keeps the billing breakdown/Total/Place Order/policy section
+              always reachable without scrolling the whole page, matching
+              the reported fix ("set a max height... add internal
+              scrolling... keep Place Order easily accessible"). */}
+          <div className="mt-6 max-h-64 space-y-3 overflow-y-auto pr-1 text-sm">
             {entries.map((entry) => (
               <div key={entry.entry_id ?? entry.id} className="flex justify-between">
                 <span>
@@ -1008,6 +1022,8 @@ export default function CheckoutPage() {
                 <span>{entry.line_total_display ?? `₹${entry.line_total ?? 0}`}</span>
               </div>
             ))}
+          </div>
+          <div className="mt-4 space-y-4 text-sm">
             {billing?.platform_fee_display && (
               <div className="flex justify-between">
                 <span>Platform fee</span>
