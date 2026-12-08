@@ -433,4 +433,68 @@ export const BLOG_CONTENT: Record<string, { intro: ReactNode; sections: Section[
       </>
     ),
   },
+
+  "trouser-jeans-alteration-zip-replacement-near-me": {
+    intro: (
+      <p>
+        A stuck or broken zip, a waist that&apos;s gone a size too tight or too loose, hems that have
+        frayed out - none of these are a reason to replace a perfectly good pair of trousers or jeans.
+        Here&apos;s what each of these fixes actually involves, and what to expect for turnaround.
+      </p>
+    ),
+    sections: [
+      {
+        heading: "Zip replacement",
+        body: (
+          <p>
+            A broken zip is one of the most common reasons trousers and jeans get retired early, even
+            though it&apos;s one of the simplest repairs to make. The old zip is unpicked and a new one
+            is stitched in matching the original seam line - on most trousers and jeans this is a
+            same-day job, not something that needs the garment held for days.
+          </p>
+        ),
+      },
+      {
+        heading: "Waist taken in or let out",
+        body: (
+          <p>
+            If the waistband itself needs resizing (not just a belt doing the work), this usually means
+            adjusting the side seams or the waistband itself. Jeans with structured waistbands and
+            visible topstitching take a bit more care to get a clean, original-looking finish than plain
+            trousers, but both are routine alterations.
+          </p>
+        ),
+      },
+      {
+        heading: "Length: hemming jeans and trousers",
+        body: (
+          <p>
+            Jeans get a specific hemming option many people don&apos;t know exists: a &quot;original
+            hem&quot; finish that preserves the factory-faded hem edge and stitching, rather than a
+            plain new hem that looks visibly different from the rest of the jean. Worth asking for
+            specifically if you want the alteration to be invisible.
+          </p>
+        ),
+      },
+      {
+        heading: "Tapering and fit adjustments",
+        body: (
+          <p>
+            Trousers or jeans that fit at the waist but are too loose through the leg can be tapered
+            (taken in along the inner and outer leg seam) rather than replaced entirely - a common
+            alteration for anyone who buys trousers true to waist size but finds the leg cut too wide.
+          </p>
+        ),
+      },
+    ],
+    cta: (
+      <>
+        Zip stuck, waist off, or hem gone? {" "}
+        <Link href="/services" className="font-bold text-ink underline underline-offset-2 hover:text-gold-deep">
+          Book a trouser or jeans alteration
+        </Link>{" "}
+        and get it picked up from your door.
+      </>
+    ),
+  },
 };

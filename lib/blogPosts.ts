@@ -66,6 +66,15 @@ export const BLOG_POSTS: BlogPost[] = [
     datePublished: "2026-02-16",
     readMinutes: 6,
   },
+  {
+    slug: "trouser-jeans-alteration-zip-replacement-near-me",
+    title: "Trouser & Jeans Alteration: Zip Replacement, Waist and Length Fixes Near You",
+    excerpt:
+      "A broken zip or an ill-fitting waist doesn't mean a new pair of trousers. Here's what trouser and jeans alteration actually involves, what a zip replacement costs, and how fast it can be done.",
+    targetKeyword: "trouser zip replacement near me",
+    datePublished: "2026-02-23",
+    readMinutes: 5,
+  },
 ];
 
 export function getBlogPost(slug: string): BlogPost | undefined {

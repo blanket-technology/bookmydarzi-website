@@ -80,8 +80,8 @@ export default function HeroPinned({ featured }: { featured: FeaturedLine[] }) {
             Doorstep tailoring <span className="text-[#b4832e]">&amp; alterations</span> in Delhi NCR.
           </h1>
           <p className="mt-6 max-w-lg text-base leading-7 text-gray-600 md:text-lg">
-            Get professionally tailored clothes without the hassle. Pick a service, book in
-            minutes and let our experts handle the rest.
+            Your darzi, at home. Get professionally tailored clothes without the hassle. Pick a
+            service, book in minutes and let our experts handle the rest.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link

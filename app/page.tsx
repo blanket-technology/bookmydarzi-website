@@ -11,9 +11,15 @@ import HeroPinned from "@/components/homepage-motion/HeroPinned";
 import ProcessScrollytelling from "@/components/homepage-motion/ProcessScrollytelling";
 
 export const metadata: Metadata = {
-  title: "Doorstep Tailoring & Alterations in Delhi NCR",
+  // "Darzi" (Hindi for tailor) appears in Search Console queries ("darzi
+  // at home", "darzi tailor", "mens darzi") with real impressions but zero
+  // clicks - the word almost never appeared on the site outside the brand
+  // name "BookMyDarzi" itself, which Google doesn't credit as a topical
+  // match for a plain "darzi" search. Woven in naturally here rather than
+  // keyword-stuffed.
+  title: "Doorstep Tailoring & Alterations in Delhi NCR | Darzi at Home",
   description:
-    "Book professional tailoring and alteration services online. Fabric picked up from your home in Noida & Delhi NCR, stitched by a verified tailor, delivered back to your door.",
+    "Book a darzi (tailor) online for doorstep tailoring and alterations. Fabric picked up from your home in Noida & Delhi NCR, stitched by a verified tailor, delivered back to your door.",
   alternates: { canonical: "/" },
   openGraph: {
     title: "BookMyDarzi - Doorstep Tailoring & Alterations",
