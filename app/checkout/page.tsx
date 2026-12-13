@@ -23,6 +23,7 @@ import {
 import { diagnoseRazorpayLoadFailure } from "@/lib/razorpayDiagnostics";
 import type { CancellationPolicyTier } from "@/lib/services/catalog";
 import VoiceNoteRecorder from "@/components/VoiceNoteRecorder";
+import CheckoutSteps from "@/components/CheckoutSteps";
 import { isValidGstin, normalizeGstin } from "@/lib/gstin";
 
 // Address already linked to the cart server-side via PUT /cart/address
@@ -612,6 +613,7 @@ export default function CheckoutPage() {
 
     return (
       <main className="mx-auto max-w-6xl px-5 py-12 lg:px-8">
+        <CheckoutSteps current={1} />
         <div className="mb-10">
           <p className="text-xs font-black uppercase tracking-[.2em] text-[#b4832e]">Checkout</p>
           <h1 className="mt-2 text-4xl font-black">Complete your booking</h1>
@@ -677,7 +679,8 @@ export default function CheckoutPage() {
 
   if (orderResult) {
     return (
-      <main className="mx-auto max-w-2xl px-5 py-24 text-center lg:px-8">
+      <main className="mx-auto max-w-2xl px-5 py-16 text-center lg:px-8">
+        <CheckoutSteps current={2} />
         <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-green-100">
           <CheckCircle2 className="text-green-600" size={30} />
         </span>
@@ -715,6 +718,7 @@ export default function CheckoutPage() {
   if (loading) {
     return (
       <main className="mx-auto max-w-6xl px-5 py-12 lg:px-8">
+        <CheckoutSteps current={1} />
         <div className="mb-10">
           <div className="h-3.5 w-20 animate-pulse rounded bg-gray-200" />
           <div className="mt-3 h-9 w-72 animate-pulse rounded bg-gray-200" />
@@ -783,6 +787,8 @@ export default function CheckoutPage() {
         }}
         onError={() => setRazorpayLoadFailed(true)}
       />
+      <CheckoutSteps current={1} />
+
       <div className="mb-10">
         <p className="text-xs font-black uppercase tracking-[.2em] text-[#b4832e]">Checkout</p>
         <h1 className="mt-2 text-4xl font-black">Complete your booking</h1>
